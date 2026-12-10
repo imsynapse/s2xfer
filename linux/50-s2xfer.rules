@@ -1,0 +1,3 @@
+# Lets normal users talk to the Switch 2 running s2xfer over USB (no sudo needed).
+# Install:  sudo cp 50-s2xfer.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="usb", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="3000", MODE="0666", TAG+="uaccess"

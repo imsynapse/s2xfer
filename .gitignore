@@ -1,0 +1,17 @@
+# build output
+build/
+*.nro
+*.elf
+*.nacp
+*.o
+*.d
+s2xfer-host
+S2X Browser.app/
+# local junk
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+*.s2xpart
+*.zip

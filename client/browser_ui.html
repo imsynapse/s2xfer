@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>S2X Browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #f6f6f7; --panel: #ffffff; --text: #1c1c1e; --muted: #6e6e73; --line: #e3e3e6;
+  --hover: #f0f0f3; --sel: #dbe8ff; --sel-line: #9bbcf5; --accent: #e60012; --accent-ink: #fff;
+  --ok: #1f9d55; --warn: #c27c0e; --bad: #d12b2b; --shadow: 0 8px 30px rgba(0,0,0,.14);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1b1d; --panel: #232326; --text: #f2f2f4; --muted: #9a9aa1; --line: #36363b;
+    --hover: #2c2c30; --sel: #23395e; --sel-line: #3c66ad; --shadow: 0 8px 30px rgba(0,0,0,.5);
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "SF Pro Text", Roboto, "Helvetica Neue", Ubuntu, sans-serif;
+  background: var(--bg); color: var(--text); display: flex; flex-direction: column; user-select: none;
+}
+header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.brand .logo { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 11px; font-weight: 800; letter-spacing: -.5px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; background: var(--hover); color: var(--muted); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.spacer { flex: 1; }
+.free { color: var(--muted); white-space: nowrap; }
+.toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+button {
+  font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 7px;
+  padding: 5px 10px; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+button.danger { color: var(--bad); }
+.sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.crumbs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 200px; overflow: hidden; }
+.crumbs a { color: var(--text); text-decoration: none; padding: 3px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.crumbs a:hover { background: var(--hover); }
+.crumbs span { color: var(--muted); }
+input[type=search], .modal input {
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; outline: none;
+}
+input[type=search]:focus, .modal input:focus { border-color: var(--sel-line); }
+main { flex: 1; overflow: auto; position: relative; }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 550; color: var(--muted);
+  padding: 7px 14px; border-bottom: 1px solid var(--line); cursor: pointer; z-index: 1;
+}
+thead th.size, td.size { text-align: right; width: 130px; font-variant-numeric: tabular-nums; }
+tbody tr { cursor: default; }
+tbody td { padding: 6px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+tbody tr:hover { background: var(--hover); }
+tbody tr.sel { background: var(--sel); }
+td.name { display: flex; align-items: center; gap: 9px; max-width: none; }
+td.name .nm { overflow: hidden; text-overflow: ellipsis; }
+.ico { width: 18px; height: 18px; flex: none; }
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+.empty b { color: var(--text); display: block; font-size: 15px; margin-bottom: 6px; }
+.drop {
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 20;
+  background: rgba(230,0,18,.08); border: 3px dashed var(--accent); font-size: 18px; font-weight: 600; color: var(--accent);
+}
+body.dragging .drop { display: flex; }
+footer { border-top: 1px solid var(--line); background: var(--panel); padding: 8px 14px; display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.xfer { flex: 1; display: none; align-items: center; gap: 12px; }
+.xfer.on { display: flex; }
+.bar { flex: 1; height: 6px; background: var(--hover); border-radius: 3px; overflow: hidden; min-width: 120px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.xname { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xstat { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.msg { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast {
+  position: fixed; right: 16px; bottom: 56px; max-width: 460px; background: var(--panel); border: 1px solid var(--line);
+  border-left: 4px solid var(--bad); border-radius: 8px; padding: 10px 14px; box-shadow: var(--shadow); z-index: 30;
+  opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; user-select: text;
+}
+.toast.on { opacity: 1; transform: none; pointer-events: auto; }
+.toast.good { border-left-color: var(--ok); }
+.menu { position: fixed; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; z-index: 40; min-width: 170px; display: none; }
+.menu div { padding: 6px 12px; border-radius: 5px; cursor: pointer; }
+.menu div:hover { background: var(--sel); }
+.menu div.danger { color: var(--bad); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.3); display: none; align-items: center; justify-content: center; z-index: 50; }
+.modal-bg.on { display: flex; }
+.modal { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 18px; width: 420px; max-width: 92vw; }
+.modal h3 { margin: 0 0 8px; font-size: 14px; }
+.modal p { margin: 0 0 12px; color: var(--muted); user-select: text; white-space: pre-wrap; word-break: break-word; }
+.modal input { width: 100%; margin-bottom: 14px; }
+.modal .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.preview { width: min(1000px, 94vw); height: 86vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.preview .ph { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.preview .ph b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview .pb { flex: 1; overflow: auto; background: var(--bg); }
+.preview pre { margin: 0; padding: 14px; font: 12px/1.45 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; word-break: break-all; user-select: text; }
+.preview img { display: block; max-width: 100%; margin: 20px auto; }
+kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">S2</div>S2X Browser</div>
+  <div class="pill" id="conn"><span class="dot" id="conndot"></span><span id="conntext">Looking for the console…</span></div>
+  <div class="spacer"></div>
+  <div class="free" id="free"></div>
+</header>
+<div class="toolbar">
+  <button id="bUp" title="Up one folder (⌫)">↑</button>
+  <button id="bRefresh" title="Refresh (⌘R)">⟳</button>
+  <div class="crumbs" id="crumbs"></div>
+  <input type="search" id="filter" placeholder="Filter" style="width:150px">
+  <div class="sep"></div>
+  <button id="bNew">New folder</button>
+  <button id="bUpload" class="primary">Upload files</button>
+  <button id="bUploadDir">Upload folder</button>
+  <button id="bDownload">Download</button>
+  <button id="bRename">Rename</button>
+  <button id="bDelete" class="danger">Delete</button>
+  <input type="file" id="fFiles" multiple hidden>
+  <input type="file" id="fDir" webkitdirectory hidden>
+</div>
+<main id="main">
+  <table>
+    <thead><tr><th data-k="name">Name <span id="sName"></span></th><th class="size" data-k="size">Size <span id="sSize"></span></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden></div>
+</main>
+<footer>
+  <div class="xfer" id="xfer">
+    <span class="xname" id="xname"></span>
+    <div class="bar"><i id="xbar"></i></div>
+    <span class="xstat" id="xstat"></span>
+    <button id="bCancel">Cancel</button>
+  </div>
+  <div class="msg" id="msg">Drop files or folders anywhere to upload them here. Double-click to open.</div>
+</footer>
+<div class="drop">Drop to upload into <span id="dropTo" style="margin-left:6px"></span></div>
+<div class="toast" id="toast"></div>
+<div class="menu" id="menu"></div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+
+<script>
+"use strict";
+const T = "__S2X_TOKEN__";
+const $ = id => document.getElementById(id);
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const mod = e => IS_MAC ? e.metaKey : e.ctrlKey;   // ⌘ on macOS, Ctrl elsewhere
+if (!IS_MAC) $("bRefresh").title = "Refresh (Ctrl+R / F5)";
+let cwd = localStorage.getItem("s2x.cwd") || "/";
+let entries = [];
+let sel = new Set();
+let anchor = null;
+let sortK = "name", sortDir = 1;
+let status = {};
+let queue = null;          // {items, index, bytesDone, bytesTotal, ctrl, cancelled}
+let loading = false;
+
+// ---------------------------------------------------------------- helpers
+function fmtSize(n) {
+  if (n == null) return "";
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return i ? n.toFixed(n < 10 ? 2 : 1) + " " + u[i] : n + " B";
+}
+function fmtTime(s) {
+  if (!isFinite(s) || s < 0) return "--:--";
+  s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0");
+}
+function join(dir, name) { return (dir === "/" ? "" : dir) + "/" + name; }
+function parent(p) { const i = p.lastIndexOf("/"); return i <= 0 ? "/" : p.slice(0, i); }
+function esc(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function q(p) { return encodeURIComponent(p); }
+
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({ "X-S2X-Token": T }, opts.headers || {});
+  if (opts.json !== undefined) { opts.body = JSON.stringify(opts.json); opts.method = opts.method || "POST"; opts.headers["Content-Type"] = "application/json"; }
+  const r = await fetch(path, opts);
+  let data = {};
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+
+let toastTimer;
+function toast(text, good) {
+  const t = $("toast"); t.textContent = text; t.className = "toast on" + (good ? " good" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "toast" + (good ? " good" : ""), good ? 2500 : 7000);
+}
+
+// ---------------------------------------------------------------- modal
+function modal({ title, text = "", input = null, ok = "OK", danger = false, cancel = "Cancel" }) {
+  return new Promise(resolve => {
+    const m = $("modal"); m.className = "modal";
+    m.innerHTML = `<h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ""}` +
+      (input !== null ? `<input id="mIn" spellcheck="false">` : "") +
+      `<div class="btns">${cancel ? `<button id="mNo">${esc(cancel)}</button>` : ""}<button id="mOk" class="${danger ? "primary" : "primary"}">${esc(ok)}</button></div>`;
+    $("modalBg").className = "modal-bg on";
+    const inp = $("mIn");
+    const done = v => { $("modalBg").className = "modal-bg"; document.removeEventListener("keydown", key, true); resolve(v); };
+    const key = e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); }
+      else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); done(inp ? inp.value : true); }
+    };
+    document.addEventListener("keydown", key, true);
+    $("mOk").onclick = () => done(inp ? inp.value : true);
+    if ($("mNo")) $("mNo").onclick = () => done(null);
+    if (inp) {
+      inp.value = input; inp.focus();
+      const dot = input.lastIndexOf(".");
+      inp.setSelectionRange(0, dot > 0 ? dot : input.length);
+    } else $("mOk").focus();
+  });
+}
+$("modalBg").addEventListener("mousedown", e => { if (e.target === $("modalBg") && $("modal").classList.contains("preview")) closePreview(); });
+
+// ---------------------------------------------------------------- icons
+const ICON_DIR = `<svg class="ico" viewBox="0 0 20 20"><path fill="#5aa0f2" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l1.6 1.6h7.4A1.5 1.5 0 0 1 18 7.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z"/></svg>`;
+function fileIcon(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  let c = "#9a9aa1", label = "";
+  if (["nro", "nsp", "xci", "nca", "nso"].includes(ext)) { c = "#e60012"; label = ext.toUpperCase().slice(0, 3); }
+  else if (["png", "jpg", "jpeg", "bmp", "gif", "webp"].includes(ext)) c = "#2fa86b";
+  else if (["txt", "log", "ini", "cfg", "json", "xml", "md", "toml", "yml", "yaml"].includes(ext)) c = "#8e7cc3";
+  else if (["zip", "7z", "rar", "rpf"].includes(ext)) c = "#c98a1b";
+  return `<svg class="ico" viewBox="0 0 20 20"><path fill="${c}" opacity=".18" d="M4.5 2h7L16 6.5v10A1.5 1.5 0 0 1 14.5 18h-10A1.5 1.5 0 0 1 3 16.5v-13A1.5 1.5 0 0 1 4.5 2z"/><path fill="none" stroke="${c}" stroke-width="1.2" d="M4.5 2.6h6.8l4.1 4.1v9.8a.9.9 0 0 1-.9.9h-10a.9.9 0 0 1-.9-.9v-13a.9.9 0 0 1 .9-.9z"/>${label ? `<text x="9.6" y="14.2" font-size="4.6" font-weight="700" text-anchor="middle" fill="${c}" font-family="-apple-system,sans-serif">${label}</text>` : ""}</svg>`;
+}
+
+// ---------------------------------------------------------------- listing
+function visible() {
+  const f = $("filter").value.trim().toLowerCase();
+  let v = f ? entries.filter(e => e.name.toLowerCase().includes(f)) : entries.slice();
+  v.sort((a, b) => {
+    if (a.dir !== b.dir) return a.dir ? -1 : 1;
+    if (sortK === "size" && !a.dir) return (a.size - b.size) * sortDir;
+    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) * sortDir;
+  });
+  return v;
+}
+
+function render() {
+  // breadcrumbs
+  const parts = cwd.split("/").filter(Boolean);
+  let html = `<a data-p="/">SD card</a>`, acc = "";
+  for (const p of parts) { acc += "/" + p; html += `<span>›</span><a data-p="${esc(acc)}">${esc(p)}</a>`; }
+  $("crumbs").innerHTML = html;
+  $("dropTo").textContent = cwd === "/" ? "SD card" : cwd;
+  $("sName").textContent = sortK === "name" ? (sortDir > 0 ? "↑" : "↓") : "";
+  $("sSize").textContent = sortK === "size" ? (sortDir > 0 ? "↑" : "↓") : "";
+  const v = visible();
+  $("rows").innerHTML = v.map(e =>
+    `<tr data-n="${esc(e.name)}" class="${sel.has(e.name) ? "sel" : ""}"><td class="name">${e.dir ? ICON_DIR : fileIcon(e.name)}<span class="nm">${esc(e.name)}</span></td><td class="size">${e.dir ? "—" : fmtSize(e.size)}</td></tr>`).join("");
+  const em = $("empty");
+  if (!status.connected && !entries.length && !loading) {
+    em.hidden = false;
+    em.innerHTML = `<b>Not connected</b>${esc(status.note || "Launch s2xfer on the Switch and connect the USB-C cable to its bottom port.")}<br><br><button id="bRetry" class="primary">Try again</button>`;
+    $("bRetry").onclick = () => load(cwd);
+  } else if (!v.length && !loading) {
+    em.hidden = false; em.innerHTML = $("filter").value ? "<b>No matches</b>" : "<b>Empty folder</b>Drop files here to upload.";
+  } else em.hidden = true;
+  updateButtons();
+}
+
+function updateButtons() {
+  const busy = !!queue || status.busy;
+  const n = sel.size;
+  $("bUp").disabled = cwd === "/" || busy;
+  $("bRefresh").disabled = busy;
+  for (const id of ["bNew", "bUpload", "bUploadDir"]) $(id).disabled = busy;
+  $("bDownload").disabled = busy || !n;
+  $("bRename").disabled = busy || n !== 1;
+  $("bDelete").disabled = busy || !n;
+}
+
+async function load(path, keepSel) {
+  if (queue || status.busy) return;
+  loading = true;
+  try {
+    const d = await api("/api/ls?path=" + q(path));
+    if (d.path !== cwd) { sel.clear(); $("filter").value = ""; }
+    else if (!keepSel) sel = new Set([...sel].filter(n => d.entries.some(e => e.name === n)));
+    cwd = d.path; entries = d.entries;
+    localStorage.setItem("s2x.cwd", cwd);
+    if (d.free != null) status.free = d.free;
+    if (d.link) { status.connected = true; status.link = d.link; }
+    paintStatus();
+  } catch (e) {
+    if (path !== "/" && /does not exist|not a folder/.test(e.message)) { loading = false; return load(parent(path)); }
+    if (/not connected|No console|did not answer|lost/i.test(e.message)) { status.connected = false; status.note = e.message; entries = []; }
+    else toast(e.message);
+  } finally { loading = false; render(); }
+}
+
+// ---------------------------------------------------------------- status polling
+function paintStatus() {
+  const s = status;
+  let cls = "bad", text = "Console not found";
+  if (s.connected || (s.link && entries.length)) { cls = "ok"; text = s.link ? s.link.replace("USB · USB 057e:3000", "USB cable") : "Connected"; }
+  else if (s.usb_present) { cls = "ok"; text = "USB cable · ready"; }
+  else if (s.usb_present === null && !s.link) { cls = "warn"; text = "libusb not found (brew install libusb)"; }
+  $("conndot").className = "dot " + cls; $("conntext").textContent = text;
+  $("free").textContent = s.free != null ? fmtSize(s.free) + " free" : "";
+}
+
+let wasPresent = null;
+async function poll() {
+  try {
+    const s = await api("/api/status");
+    const prevConnected = status.connected;
+    status = Object.assign(status, s);
+    // console went from missing to present: load automatically
+    if (s.usb_present && wasPresent === false && !queue) setTimeout(() => load(cwd), 300);
+    if (s.usb_present === false && !s.connected && !queue && !s.busy) { /* keep list, mark */ }
+    wasPresent = s.usb_present;
+    paintStatus();
+    paintJob();
+    updateButtons();
+  } catch (e) {
+    $("conndot").className = "dot bad"; $("conntext").textContent = "S2X Browser app stopped — relaunch it";
+  }
+  setTimeout(poll, (queue || status.busy) ? 400 : 1500);
+}
+
+function paintJob() {
+  const j = status.job;
+  const on = !!(queue || j);
+  $("xfer").className = "xfer" + (on ? " on" : "");
+  $("msg").style.display = on ? "none" : "";
+  if (!on) return;
+  let done = 0, total = 0, name = "", rate = j ? j.rate : 0, prefix = "";
+  if (queue) {
+    const cur = j && j.kind === "upload" ? j.done : 0;
+    done = queue.bytesDone + cur; total = queue.bytesTotal;
+    const it = queue.items[Math.min(queue.index, queue.items.length - 1)];
+    name = it ? it.rel : ""; prefix = `Uploading ${Math.min(queue.index + 1, queue.items.length)}/${queue.items.length} · `;
+  } else if (j) {
+    done = j.done; total = j.total; name = j.name; prefix = j.kind === "download" ? "Downloading · " : "Uploading · ";
+  }
+  const pct = total ? Math.min(100, 100 * done / total) : 100;
+  $("xbar").style.width = pct.toFixed(1) + "%";
+  $("xname").textContent = prefix + name;
+  $("xstat").textContent = `${pct.toFixed(0)}% · ${fmtSize(done)} of ${fmtSize(total)} · ${(rate / 1048576).toFixed(1)} MB/s · ${rate > 0 ? fmtTime((total - done) / rate) : "--:--"} left`;
+}
+
+// ---------------------------------------------------------------- selection & navigation
+$("rows").addEventListener("mousedown", e => {
+  const tr = e.target.closest("tr"); if (!tr) return;
+  const name = tr.dataset.n;
+  if (e.button === 2 && sel.has(name)) return;
+  const v = visible().map(x => x.name);
+  if (e.shiftKey && anchor) {
+    const a = v.indexOf(anchor), b = v.indexOf(name);
+    if (a >= 0 && b >= 0) { if (!mod(e)) sel.clear(); for (let i = Math.min(a, b); i <= Math.max(a, b); i++) sel.add(v[i]); }
+  } else if (mod(e)) { sel.has(name) ? sel.delete(name) : sel.add(name); anchor = name; }
+  else { sel = new Set([name]); anchor = name; }
+  paintSel();
+});
+$("main").addEventListener("mousedown", e => { if (!e.target.closest("tr") && !e.target.closest("button") && e.button === 0) { sel.clear(); paintSel(); } });
+// selection changes only touch row classes: re-rendering rows would break double-click
+function paintSel() {
+  for (const tr of $("rows").children) tr.classList.toggle("sel", sel.has(tr.dataset.n));
+  updateButtons();
+}
+$("rows").addEventListener("dblclick", e => { const tr = e.target.closest("tr"); if (tr) openItem(tr.dataset.n); });
+$("crumbs").addEventListener("click", e => { const a = e.target.closest("a"); if (a) load(a.dataset.p); });
+document.querySelector("thead").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th) return;
+  if (sortK === th.dataset.k) sortDir = -sortDir; else { sortK = th.dataset.k; sortDir = 1; }
+  render();
+});
+$("filter").addEventListener("input", render);
+
+function entry(name) { return entries.find(e => e.name === name); }
+
+const TEXT_EXT = ["txt", "log", "ini", "cfg", "json", "xml", "md", "toml", "yml", "yaml", "csv", "lua", "sh", "py", "c", "h"];
+const IMG_EXT = ["png", "jpg", "jpeg", "gif", "bmp", "webp"];
+function openItem(name) {
+  const e = entry(name); if (!e) return;
+  if (e.dir) return load(join(cwd, name));
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  if (TEXT_EXT.includes(ext) && e.size <= 8 << 20) return preview(e, "text");
+  if (IMG_EXT.includes(ext) && e.size <= 40 << 20) return preview(e, "img");
+  download([name]);
+}
+
+async function preview(e, kind) {
+  if (status.busy || queue) return;
+  const path = join(cwd, e.name);
+  const url = "/api/download?inline=1&t=" + T + "&path=" + q(path);
+  const m = $("modal"); m.className = "modal preview";
+  m.innerHTML = `<div class="ph"><b>${esc(path)}</b><span class="xstat">${fmtSize(e.size)}</span><button id="pDl">Download</button><button id="pClose">Close</button></div><div class="pb" id="pb"><pre>Loading…</pre></div>`;
+  $("modalBg").className = "modal-bg on";
+  $("pClose").onclick = closePreview;
+  $("pDl").onclick = () => { closePreview(); download([e.name]); };
+  if (kind === "img") { $("pb").innerHTML = `<img alt="" src="${url}">`; return; }
+  try {
+    const r = await fetch(url);
+    if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).error; } catch (x) {} throw new Error(m); }
+    const txt = await r.text();
+    const pre = document.createElement("pre"); pre.textContent = txt || "(empty file)";
+    $("pb").replaceChildren(pre);
+    if (/\.log$/i.test(e.name)) $("pb").scrollTop = $("pb").scrollHeight;
+  } catch (err) { $("pb").innerHTML = `<pre>${esc(err.message)}</pre>`; }
+}
+function closePreview() { $("modalBg").className = "modal-bg"; $("modal").innerHTML = ""; }
+
+// ---------------------------------------------------------------- actions
+async function newFolder() {
+  const name = await modal({ title: "New folder", text: "In " + cwd, input: "New folder", ok: "Create" });
+  if (!name || !name.trim()) return;
+  if (/[\/\\:]/.test(name)) return toast("Folder names cannot contain / \\ or :");
+  try { await api("/api/mkdir", { json: { path: join(cwd, name.trim()) } }); sel = new Set([name.trim()]); await load(cwd, true); }
+  catch (e) { toast(e.message); }
+}
+
+async function renameSel() {
+  if (sel.size !== 1) return;
+  const old = [...sel][0];
+  const name = await modal({ title: "Rename", input: old, ok: "Rename" });
+  if (!name || name === old) return;
+  if (/[\/\\:]/.test(name)) return toast("Names cannot contain / \\ or :");
+  if (entry(name)) return toast(`“${name}” already exists here.`);
+  try { await api("/api/rename", { json: { old: join(cwd, old), new: join(cwd, name) } }); sel = new Set([name]); await load(cwd, true); }
+  catch (e) { toast(e.message); }
+}
+
+async function deleteSel() {
+  if (!sel.size) return;
+  const names = [...sel];
+  const dirs = names.filter(n => entry(n) && entry(n).dir).length;
+  const what = names.length === 1 ? `“${names[0]}”` : `${names.length} items`;
+  const ok = await modal({ title: `Delete ${what}?`, text: (dirs ? "Folders are deleted with everything inside. " : "") + "This cannot be undone.", ok: "Delete", danger: true });
+  if (!ok) return;
+  try {
+    const d = await api("/api/delete", { json: { paths: names.map(n => join(cwd, n)) } });
+    sel.clear(); await load(cwd); toast(`Deleted ${d.removed} item${d.removed === 1 ? "" : "s"}`, true);
+  } catch (e) { toast(e.message); load(cwd); }
+}
+
+function download(names) {
+  if (!names.length) return;
+  for (const n of names) {
+    const a = document.createElement("a");
+    a.href = "/api/download?t=" + T + "&path=" + q(join(cwd, n));
+    a.download = entry(n) && entry(n).dir ? n + ".zip" : n;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  status.busy = true; updateButtons();
+  $("msg").textContent = "Downloads go to your Downloads folder. Folders arrive as .zip.";
+}
+
+// ---------------------------------------------------------------- upload
+async function collectDrop(dt) {
+  const out = [], dirs = [];
+  const items = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  async function walk(ent, rel) {
+    if (ent.isFile) {
+      const f = await new Promise((res, rej) => ent.file(res, rej));
+      out.push({ file: f, rel: rel + ent.name });
+    } else if (ent.isDirectory) {
+      dirs.push(rel + ent.name);
+      const rd = ent.createReader();
+      let batch;
+      do {
+        batch = await new Promise((res, rej) => rd.readEntries(res, rej));
+        for (const c of batch) await walk(c, rel + ent.name + "/");
+      } while (batch.length);
+    }
+  }
+  for (const it of items) await walk(it, "");
+  return { files: out, dirs };
+}
+
+async function startUpload(files, dirs) {
+  files = files.filter(f => !/(^|\/)\.DS_Store$/.test(f.rel));
+  if (!files.length && !dirs.length) return;
+  const tops = new Set([...files.map(f => f.rel.split("/")[0]), ...dirs.map(d => d.split("/")[0])]);
+  const clash = [...tops].filter(t => entry(t));
+  if (clash.length) {
+    const ok = await modal({
+      title: clash.length === 1 ? `Replace “${clash[0]}”?` : `Replace ${clash.length} items?`,
+      text: "Files with the same name are overwritten; other files in existing folders stay.", ok: "Replace", danger: true,
+    });
+    if (!ok) return;
+  }
+  const big = files.filter(f => f.file.size >= 4294967296);
+  if (big.length) toast(`${big.length} file(s) are 4 GB or larger. FAT32 SD cards cannot hold them (exFAT can).`);
+  queue = { items: files, index: 0, bytesDone: 0, bytesTotal: files.reduce((s, f) => s + f.file.size, 0), ctrl: null, cancelled: false, failed: [] };
+  updateButtons(); paintJob();
+  try {
+    for (const d of dirs) await api("/api/mkdir", { json: { path: join(cwd, d) } });
+    for (; queue.index < files.length && !queue.cancelled; queue.index++) {
+      const it = files[queue.index];
+      queue.ctrl = new AbortController();
+      try {
+        const r = await fetch("/api/upload?path=" + q(join(cwd, it.rel)), {
+          method: "PUT", body: it.file, headers: { "X-S2X-Token": T }, signal: queue.ctrl.signal,
+        });
+        if (!r.ok) { let m = "HTTP " + r.status; try { m = (await r.json()).error; } catch (x) {} throw new Error(m); }
+      } catch (e) {
+        if (queue.cancelled) break;
+        queue.failed.push(it.rel + ": " + e.message);
+        if (/not connected|No console|lost|did not answer/i.test(e.message)) break;
+      }
+      queue.bytesDone += it.file.size;
+    }
+  } catch (e) { queue.failed.push(e.message); }
+  const q2 = queue; queue = null;
+  if (q2.cancelled) toast("Upload cancelled. If the cable link stops responding, wait up to a minute for the console to reset it.");
+  else if (q2.failed.length) toast(`${q2.failed.length} upload(s) failed: ${q2.failed[0]}`);
+  else toast(`Uploaded ${files.length} file${files.length === 1 ? "" : "s"} (${fmtSize(q2.bytesTotal)})`, true);
+  sel = new Set(tops);
+  setTimeout(() => load(cwd, true), 300);
+  paintJob();
+}
+
+$("bCancel").onclick = async () => {
+  if (queue) { queue.cancelled = true; if (queue.ctrl) queue.ctrl.abort(); }
+  try { await api("/api/cancel", { method: "POST" }); } catch (e) {}
+};
+
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); dragDepth++; document.body.classList.add("dragging"); } });
+window.addEventListener("dragleave", e => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
+window.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
+window.addEventListener("drop", async e => {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+  if (queue || status.busy) return toast("Wait for the current transfer to finish.");
+  if (!status.connected && !status.usb_present && !entries.length) return toast("No console connected.");
+  const { files, dirs } = await collectDrop(e.dataTransfer);
+  startUpload(files, dirs);
+});
+$("fFiles").onchange = e => { startUpload([...e.target.files].map(f => ({ file: f, rel: f.name })), []); e.target.value = ""; };
+$("fDir").onchange = e => { startUpload([...e.target.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name })), []); e.target.value = ""; };
+
+// ---------------------------------------------------------------- toolbar, menu, keys
+$("bUp").onclick = () => load(parent(cwd));
+$("bRefresh").onclick = () => load(cwd, true);
+$("bNew").onclick = newFolder;
+$("bUpload").onclick = () => $("fFiles").click();
+$("bUploadDir").onclick = () => $("fDir").click();
+$("bDownload").onclick = () => download([...sel]);
+$("bRename").onclick = renameSel;
+$("bDelete").onclick = deleteSel;
+
+const menu = $("menu");
+document.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  if (queue || status.busy) return;
+  const tr = e.target.closest("tbody tr");
+  let items;
+  if (tr) {
+    const one = sel.size === 1, e1 = entry([...sel][0]);
+    items = [
+      one ? ["Open", () => openItem([...sel][0])] : null,
+      ["Download" + (sel.size > 1 ? ` ${sel.size} items` : ""), () => download([...sel])],
+      one ? ["Rename…", renameSel] : null,
+      ["Copy path", () => navigator.clipboard.writeText([...sel].map(n => join(cwd, n)).join("\n"))],
+      "-",
+      ["Delete…", deleteSel, "danger"],
+    ];
+  } else {
+    items = [["New folder…", newFolder], ["Upload files…", () => $("fFiles").click()], ["Upload folder…", () => $("fDir").click()], "-", ["Refresh", () => load(cwd, true)]];
+  }
+  menu.innerHTML = "";
+  for (const it of items.filter(Boolean)) {
+    if (it === "-") { menu.appendChild(document.createElement("hr")); continue; }
+    const d = document.createElement("div"); d.textContent = it[0]; if (it[2]) d.className = it[2];
+    d.onclick = () => { menu.style.display = "none"; it[1](); };
+    menu.appendChild(d);
+  }
+  menu.style.display = "block";
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.min(e.clientX, innerWidth - w - 6) + "px";
+  menu.style.top = Math.min(e.clientY, innerHeight - h - 6) + "px";
+});
+document.addEventListener("mousedown", e => { if (!menu.contains(e.target)) menu.style.display = "none"; });
+
+document.addEventListener("keydown", e => {
+  if ($("modalBg").classList.contains("on")) { if (e.key === "Escape") closePreview(); return; }
+  if (e.target.tagName === "INPUT") { if (e.key === "Escape") { e.target.value = ""; e.target.blur(); render(); } return; }
+  const v = visible().map(x => x.name);
+  if ((mod(e) && e.key === "r") || e.key === "F5") { e.preventDefault(); load(cwd, true); }
+  else if (mod(e) && e.key === "a") { e.preventDefault(); sel = new Set(v); paintSel(); }
+  else if (mod(e) && e.key === "f") { e.preventDefault(); $("filter").focus(); }
+  else if (e.key === "Backspace" && mod(e)) { e.preventDefault(); deleteSel(); }
+  else if (e.key === "Delete") { e.preventDefault(); deleteSel(); }
+  else if (e.key === "Backspace" || (mod(e) && e.key === "ArrowUp") || (e.altKey && e.key === "ArrowUp")) { e.preventDefault(); if (cwd !== "/") load(parent(cwd)); }
+  else if ((e.key === "Enter" || e.key === "F2") && sel.size === 1) { e.preventDefault(); renameSel(); }
+  else if ((mod(e) && e.key === "ArrowDown") || e.key === " ") { if (sel.size === 1) { e.preventDefault(); openItem([...sel][0]); } }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!v.length) return;
+    let i = anchor ? v.indexOf(anchor) : -1;
+    i = e.key === "ArrowDown" ? Math.min(v.length - 1, i + 1) : Math.max(0, i - 1);
+    anchor = v[i];
+    if (e.shiftKey) sel.add(anchor); else sel = new Set([anchor]);
+    paintSel();
+    const tr = $("rows").querySelector(`tr[data-n="${CSS.escape(anchor)}"]`); if (tr) tr.scrollIntoView({ block: "nearest" });
+  }
+});
+
+window.addEventListener("pagehide", () => navigator.sendBeacon("/api/bye?t=" + T));
+window.addEventListener("beforeunload", e => { if (queue || status.busy) { e.preventDefault(); e.returnValue = ""; } });
+
+render();
+poll();
+load(cwd);
+</script>
+</body>
+</html>
