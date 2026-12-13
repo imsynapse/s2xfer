@@ -253,5 +253,11 @@ Layout:
 
 ## License
 
-MIT for this project's code (see `LICENSE`). The console build links libounce (ISC), which includes libnx (ISC)
-and mimalloc (MIT).
+Copyright (C) 2026 o-synapse
+
+s2xfer is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed WITHOUT ANY WARRANTY; see `LICENSE` for the full text.
+
+The console build links libounce (ISC), which includes libnx (ISC) and mimalloc (MIT); those components keep
+their own licenses. Releases up to and including v1.0 were published under the MIT license.
