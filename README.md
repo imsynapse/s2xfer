@@ -178,7 +178,7 @@ Measured on the console over USB-C: about **22 MB/s upload and 42 MB/s download*
 | 2.4 GHz | 3–8 MB/s | 1–3 min | 10–30 min |
 
 Live MB/s shows on the Switch and on the computer; each session's average is in the log.
-Cheap SD cards can sustain only 10–20 MB/s on long writes.
+Cheap SD cards may be limited to 10–20 MB/s on long writes.
 
 How it is fast: one TCP connection for everything (no per-file connection setup like FTP), 4 MB socket buffers,
 and a pipeline of 8 × 4 MB buffers so receiving from Wi-Fi and writing to the SD card happen at the same time
